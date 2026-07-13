@@ -1,7 +1,7 @@
 package com.safeweb.darkpatterndetector.detector
 
 import android.util.Log
-import com.google.mlkit.genai.common.FeatureStatus
+import android.os.SystemClock
 import com.google.mlkit.genai.prompt.GenerateContentRequest
 import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.TextPart
@@ -23,26 +23,21 @@ class WebsiteTextAnalyzer {
      * Analyze website text.
      * 
      * @param extractedText The text to analyze
-     * @param isAiAvailable Whether Gemini Nano is available for this session
      */
-    suspend fun analyze(extractedText: String, isAiAvailable: Boolean): AnalysisResult {
-        val startTime = System.currentTimeMillis()
+    suspend fun analyze(extractedText: String): AnalysisResult {
+        val startTime = SystemClock.elapsedRealtime()
 
         // --- Attempt 1: Gemini Nano Prompt API (only if available) ---
         var nanoResult: List<DarkPattern>? = null
-        if (isAiAvailable) {
-            nanoResult = try {
-                withTimeoutOrNull(8.seconds) { // Reduced timeout for better session feel
-                    tryGeminiNano(extractedText)
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Gemini Nano process failed", e)
-                null
-            }
+        nanoResult = try {
+            withTimeoutOrNull(8.seconds) { tryGeminiNano(extractedText) }
+        } catch (e: Exception) {
+            Log.e(TAG, "Gemini Nano process failed", e)
+            null
         }
 
         if (nanoResult != null) {
-            val elapsed = System.currentTimeMillis() - startTime
+            val elapsed = SystemClock.elapsedRealtime() - startTime
             return AnalysisResult(
                 patterns = nanoResult,
                 modelUsed = "Gemini Nano (Text, on-device)",
@@ -53,7 +48,7 @@ class WebsiteTextAnalyzer {
 
         // --- Attempt 2: Regex fallback ---
         val regexPatterns = TextPatternDetector.matchPatterns(extractedText)
-        val elapsed = System.currentTimeMillis() - startTime
+        val elapsed = SystemClock.elapsedRealtime() - startTime
         return AnalysisResult(
             patterns = regexPatterns,
             modelUsed = "Regex (on-device fallback)",
@@ -65,18 +60,15 @@ class WebsiteTextAnalyzer {
     private suspend fun tryGeminiNano(text: String): List<DarkPattern>? {
         return try {
             val client = Generation.getClient()
-
-            // Safety check
-            val statusInt = client.checkStatus()
-            if (statusInt != FeatureStatus.AVAILABLE) return null
-
-            val promptText = buildPrompt(text)
-            val request = GenerateContentRequest.builder(TextPart(promptText)).build()
-            
-            val response = client.generateContent(request)
-            val responseText = response.candidates.firstOrNull()?.text
-
-            parseNanoResponse(responseText)
+            try {
+                if (!client.ensureAvailable()) return null
+                val request = GenerateContentRequest.builder(TextPart(buildPrompt(text))).build()
+                val response = client.generateContent(request)
+                NanoResponseParser.parse(response.candidates.firstOrNull()?.text)
+                    .takeIf { it.isNotEmpty() }
+            } finally {
+                client.close()
+            }
         } catch (_: Exception) {
             null
         }
@@ -94,29 +86,4 @@ class WebsiteTextAnalyzer {
         """.trimIndent()
     }
 
-    private fun parseNanoResponse(response: String?): List<DarkPattern>? {
-        if (response.isNullOrBlank() || response.trim().uppercase() == "NONE") return null
-
-        val patterns = mutableListOf<DarkPattern>()
-        val lineRegex = Regex("""PATTERN:\s*(\w+)\|(.+)""", RegexOption.IGNORE_CASE)
-
-        for (line in response.lines()) {
-            val match = lineRegex.find(line.trim()) ?: continue
-            val typeName = match.groupValues[1]
-            val matchedText = match.groupValues[2].trim()
-            val patternType = PatternType.fromString(typeName)
-            if (patternType != PatternType.UNKNOWN) {
-                patterns.add(
-                    DarkPattern(
-                        type = patternType,
-                        description = "${patternType.displayName} detected by Gemini Nano",
-                        confidence = 0.85f,
-                        matchedText = matchedText
-                    )
-                )
-            }
-        }
-
-        return if (patterns.isNotEmpty()) patterns else null
-    }
 }

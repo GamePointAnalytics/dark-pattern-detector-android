@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -206,7 +207,11 @@ private fun SummaryCard(result: AnalysisResult) {
             Column {
                 val patternCount = result.patterns.size
                 Text(
-                    text = if (isClean) stringResource(R.string.no_patterns_found) else stringResource(R.string.patterns_detected, patternCount),
+                    text = if (isClean) {
+                        stringResource(R.string.no_patterns_found)
+                    } else {
+                        pluralStringResource(R.plurals.patterns_detected, patternCount, patternCount)
+                    },
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold
                     ),

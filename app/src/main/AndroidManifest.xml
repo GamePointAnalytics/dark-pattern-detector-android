@@ -14,7 +14,8 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.DarkPatternDetector"
-        tools:targetApi="35">
+        android:usesCleartextTraffic="false"
+        tools:targetApi="37">
 
     <!-- ML Kit OCR model: pre-download at install time -->
     <meta-data
@@ -25,31 +26,17 @@
     <activity
         android:name=".MainActivity"
         android:exported="true"
+        android:launchMode="singleTop"
         android:theme="@style/Theme.DarkPatternDetector">
         <intent-filter>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
-    </activity>
-
-    <!-- Share Intent Receiver (Images) -->
-    <activity
-        android:name=".ShareReceiverActivity"
-        android:exported="true"
-        android:theme="@style/Theme.DarkPatternDetector">
         <intent-filter>
             <action android:name="android.intent.action.SEND" />
             <category android:name="android.intent.category.DEFAULT" />
             <data android:mimeType="image/*" />
         </intent-filter>
-    </activity>
-
-    <!-- Website Analyzer Activity (URLs) -->
-    <activity
-        android:name=".ui.activities.WebsiteAnalyzerActivity"
-        android:exported="true"
-        android:label="Analyze Website"
-        android:theme="@style/Theme.DarkPatternDetector">
         <intent-filter>
             <action android:name="android.intent.action.SEND" />
             <category android:name="android.intent.category.DEFAULT" />

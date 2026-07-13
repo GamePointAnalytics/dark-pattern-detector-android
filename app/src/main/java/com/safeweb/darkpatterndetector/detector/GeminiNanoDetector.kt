@@ -1,169 +1,54 @@
 package com.safeweb.darkpatterndetector.detector
 
-import android.content.Context
 import android.graphics.Bitmap
-import com.google.mlkit.genai.imagedescription.ImageDescriber
-import com.google.mlkit.genai.imagedescription.ImageDescriberOptions
-import com.google.mlkit.genai.imagedescription.ImageDescription
-import com.google.mlkit.genai.common.FeatureStatus
+import android.os.SystemClock
+import com.google.mlkit.genai.prompt.Generation
+import com.google.mlkit.genai.prompt.ImagePart
+import com.google.mlkit.genai.prompt.TextPart
+import com.google.mlkit.genai.prompt.generateContentRequest
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
-import com.google.mlkit.genai.imagedescription.ImageDescriptionRequest
-import androidx.concurrent.futures.await
-
-
-/**
- * Primary detector using Gemini Nano (on-device via AICore).
- * Processes the screenshot entirely on-device — no network calls.
- */
-class GeminiNanoDetector(private val context: Context) {
-
-    private var describer: ImageDescriber? = null
-
-    /**
-     * Initialize the ML Kit GenAI image describer.
-     */
-    private fun getDescriber(): ImageDescriber {
-        if (describer != null) return describer!!
-
-        val options = ImageDescriberOptions.builder(context)
-            .build()
-
-        val client = ImageDescription.getClient(options)
-        describer = client
-        return client
-    }
-
-    /**
-     * Analyze a screenshot for dark patterns using Gemini Nano.
-     * The bitmap is processed entirely on-device via AICore.
-     */
-    suspend fun analyze(bitmap: Bitmap): AnalysisResult {
-        val startTime = System.currentTimeMillis()
-
+/** Uses Gemini Nano's multimodal Prompt API to classify the screenshot directly. */
+class GeminiNanoDetector {
+    suspend fun analyze(bitmap: Bitmap): AnalysisResult? {
+        val client = Generation.getClient()
+        val startedAt = SystemClock.elapsedRealtime()
         return try {
-            val client = getDescriber()
+            if (!client.ensureAvailable()) return null
 
-            // Get image description from Gemini Nano
-            // Note: ImageDescriber uses ListenableFuture, not Task
-            val request = ImageDescriptionRequest.builder(bitmap)
-                .build()
-            
-            val result = client.runInference(request).await()
-            val description = result.description
-
-            // Parse the description for dark pattern indicators
-            val patterns = parseDescription(description)
-            val elapsed = System.currentTimeMillis() - startTime
+            val request = generateContentRequest(
+                ImagePart(bitmap),
+                TextPart(DETECTION_PROMPT)
+            ) {
+                temperature = 0.1f
+                candidateCount = 1
+                maxOutputTokens = 512
+            }
+            val response = withTimeoutOrNull(15.seconds) {
+                client.generateContent(request)
+            } ?: return null
 
             AnalysisResult(
-                patterns = patterns,
-                modelUsed = "Gemini Nano (on-device)",
-                analysisTimeMs = elapsed
+                patterns = NanoResponseParser.parse(response.candidates.firstOrNull()?.text),
+                modelUsed = "Gemini Nano (multimodal, on-device)",
+                analysisTimeMs = SystemClock.elapsedRealtime() - startedAt
             )
-        } catch (e: Exception) {
-            val elapsed = System.currentTimeMillis() - startTime
-            AnalysisResult(
-                patterns = emptyList(),
-                modelUsed = "Gemini Nano (error: ${e.message})",
-                analysisTimeMs = elapsed
-            )
+        } catch (_: Exception) {
+            null
+        } finally {
+            client.close()
         }
     }
 
-    /**
-     * Parse the Gemini Nano image description for dark pattern indicators.
-     * Looks for keywords and phrases that map to known pattern types.
-     */
-    private fun parseDescription(description: String): List<DarkPattern> {
-        val patterns = mutableListOf<DarkPattern>()
-        val lowerDesc = description.lowercase()
-
-        // Map keywords in the description to dark pattern types
-        val detectionRules = mapOf(
-            PatternType.FAKE_URGENCY to listOf(
-                "countdown", "timer", "hurry", "limited time", "ends soon",
-                "act now", "expire", "rush", "last chance", "running out"
-            ),
-            PatternType.FAKE_SCARCITY to listOf(
-                "only .* left", "low stock", "sold out", "selling fast",
-                "limited quantity", "few remaining", "almost gone"
-            ),
-            PatternType.FAKE_SOCIAL_PROOF to listOf(
-                "people viewing", "people watching", "bought this",
-                "in .* carts", "trending", "popular", "bestseller"
-            ),
-            PatternType.CONFIRMSHAMING to listOf(
-                "no thanks", "don't want", "i prefer", "i hate",
-                "miss out", "skip", "decline"
-            ),
-            PatternType.HIDDEN_COSTS to listOf(
-                "service fee", "handling fee", "processing fee",
-                "convenience fee", "booking fee", "surcharge", "additional charge"
-            ),
-            PatternType.HIDDEN_SUBSCRIPTION to listOf(
-                "free trial", "auto-renew", "automatically renew",
-                "recurring", "subscription", "billed monthly", "cancel anytime"
-            ),
-            PatternType.NAGGING to listOf(
-                "complete your profile", "enable notifications",
-                "left in your cart", "don't forget", "reminder"
-            ),
-            PatternType.OBSTRUCTION to listOf(
-                "call to cancel", "contact support to cancel",
-                "cancellation", "before you go", "lose your benefits"
-            ),
-            PatternType.PRESELECTION to listOf(
-                "pre-checked", "pre-selected", "checked by default",
-                "opt-in", "sign me up", "newsletter"
-            ),
-            PatternType.TRICK_WORDING to listOf(
-                "uncheck to", "opt out of not", "double negative",
-                "confusing", "misleading language"
-            ),
-            PatternType.FORCED_ACTION to listOf(
-                "create account", "sign up to view", "download app",
-                "share to", "invite friends", "mandatory account"
-            ),
-            PatternType.SNEAKING to listOf(
-                "added to cart", "insurance", "warranty", "donation",
-                "extra item", "sneaked", "basket"
-            )
-        )
-
-        for ((type, keywords) in detectionRules) {
-            for (keyword in keywords) {
-                val regex = Regex(keyword, RegexOption.IGNORE_CASE)
-                if (regex.containsMatchIn(lowerDesc)) {
-                    patterns.add(
-                        DarkPattern(
-                            type = type,
-                            description = "Detected ${type.displayName} pattern in screenshot",
-                            confidence = 0.75f,
-                            matchedText = keyword
-                        )
-                    )
-                    break // One match per type is enough
-                }
-            }
-        }
-
-        return patterns
-    }
-
-    companion object {
-        /**
-         * Check if Gemini Nano is available on this device.
-         */
-        suspend fun isAvailable(context: Context): Boolean {
-            return try {
-                val options = ImageDescriberOptions.builder(context).build()
-                val client = ImageDescription.getClient(options)
-
-                val statusInt = client.checkFeatureStatus().await()
-                statusInt == FeatureStatus.AVAILABLE
-            } catch (_: Exception) {
-                false
-            }
-        }
+    private companion object {
+        val DETECTION_PROMPT = """
+            Inspect this screenshot for manipulative interface design.
+            Return one finding per line using exactly: PATTERN: <TYPE>|<visible text or concise evidence>
+            Valid types: FAKE_URGENCY, FAKE_SCARCITY, FAKE_SOCIAL_PROOF, CONFIRMSHAMING,
+            HIDDEN_COSTS, HIDDEN_SUBSCRIPTION, NAGGING, OBSTRUCTION, PRESELECTION,
+            TRICK_WORDING, FORCED_ACTION, SNEAKING.
+            Return NONE if there is no clear evidence. Do not infer facts that are not visible.
+        """.trimIndent()
     }
 }

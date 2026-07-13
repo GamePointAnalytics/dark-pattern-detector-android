@@ -6,7 +6,7 @@ A privacy-first Android app that detects manipulative design patterns in screens
 
 - **Screenshot Analysis**: Share a screenshot directly to the app for instant analysis.
 - **Website Analysis**: Enter a URL to analyze live website content without taking screenshots.
-- **Dual-Engine Detection**: Uses **Gemini Nano** for high-accuracy AI analysis on supported high-end devices (e.g., Pixel 8/9 series, Galaxy S24 series). For all other phones or emulators, it automatically and instantly uses a fast **Regex Fallback**.
+- **Dual-Engine Detection**: Uses **Gemini Nano** for multimodal on-device analysis on supported devices. Other devices automatically use an OCR and pattern-matching fallback.
 - **Privacy-First**: Analysis is performed 100% on-device. Screenshots are held in memory only and never saved to disk.
 
 ## How It Works
@@ -24,7 +24,8 @@ A privacy-first Android app that detects manipulative design patterns in screens
 
 ## Privacy
 
-- ✅ **100% On-Device**: AI models run locally via Android's AICore.
+- ✅ **On-Device Analysis**: AI inference, OCR, and pattern matching run locally via Android's AICore and ML Kit.
+- ℹ️ **Website Loading Uses the Network**: An entered URL is loaded from its website before the extracted text is analyzed locally.
 - ✅ **Ephemeral Storage**: Screenshots are never written to disk or sent to a server.
 - ✅ **Secure Web Loading**: `INTERNET` permission is used strictly to load the requested URL in a local WebView for text extraction. No browsing data or history is collected.
 
@@ -34,10 +35,9 @@ A privacy-first Android app that detects manipulative design patterns in screens
 |-------|-----------|
 | Language | Kotlin (2.2.10) |
 | UI | Jetpack Compose (Material 3) |
-| AI (Multimodal) | ML Kit GenAI (Image Description) |
-| AI (Text) | ML Kit GenAI (Prompt API) |
+| AI (Multimodal + Text) | ML Kit GenAI Prompt API |
 | Fallback | ML Kit OCR + Pattern Matching |
-| Build System | Gradle 8.7.3 + Compose Compiler |
+| Build System | Gradle 9.4.1 + Compose Compiler |
 
 ## Building
 
