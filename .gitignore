@@ -2,6 +2,7 @@
 /build
 /app/build
 /.gradle
+/.kotlin
 /.idea
 /local.properties
 *.iml
@@ -9,3 +10,10 @@
 /captures
 .externalNativeBuild
 .cxx
+/Android_app_keys/
+/app/release/
+
+# Editor / stray local scripts
+/.vscode/
+/push.bat
+/push_only.bat

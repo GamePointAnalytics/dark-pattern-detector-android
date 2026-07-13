@@ -1,19 +1,16 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "com.safeweb.darkpatterndetector"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.safeweb.darkpatterndetector"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0.0"
 
@@ -22,7 +19,6 @@ android {
             useSupportLibrary = true
         }
     }
-
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -50,16 +46,17 @@ android {
     }
 }
 
-// Modern way to set JVM target for all Kotlin tasks in the module
-kotlin {
-    compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_17)
+androidComponents {
+    onVariants { variant ->
+        variant.outputs.forEach { output ->
+            output.outputFileName.set("dark_pattern_detector_${variant.name}.apk")
+        }
     }
 }
 
 dependencies {
     // Compose BOM
-    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.06.01")
     implementation(composeBom)
 
     // Compose UI
@@ -70,33 +67,23 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     // Activity & Lifecycle
-    implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
 
-    // Navigation
-    implementation("androidx.navigation:navigation-compose:2.8.5")
-    implementation("androidx.concurrent:concurrent-futures-ktx:1.2.0")
-
-    // ML Kit GenAI - Gemini Nano (on-device image description)
-    implementation("com.google.mlkit:genai-image-description:1.0.0-beta1")
-    
-    // ML Kit GenAI - Gemini Nano (on-device text generation)
-    implementation("com.google.mlkit:genai-prompt:1.0.0-beta1")
+    // ML Kit GenAI - Gemini Nano (on-device multimodal and text generation)
+    implementation("com.google.mlkit:genai-prompt:1.0.0-beta2")
 
     // ML Kit Text Recognition (OCR fallback)
     implementation("com.google.mlkit:text-recognition:16.0.1")
 
-    // Image loading
-    implementation("io.coil-kt:coil-compose:2.7.0")
-
     // Core
-    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.core:core-ktx:1.19.0")
 
     // Testing
     testImplementation("junit:junit:4.13.2")
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     androidTestImplementation(composeBom)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-tooling")

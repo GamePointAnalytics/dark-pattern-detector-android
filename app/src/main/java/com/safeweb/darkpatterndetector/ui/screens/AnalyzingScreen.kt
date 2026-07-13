@@ -60,6 +60,42 @@ fun AnalyzingScreen(
 }
 
 @Composable
+fun WebsiteProgressScreen(url: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        CircularProgressIndicator()
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(stringResource(R.string.analyzing_website))
+        if (url.isNotBlank()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(url, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+fun ErrorScreen(
+    message: String,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(message, color = MaterialTheme.colorScheme.error)
+        Spacer(modifier = Modifier.height(16.dp))
+        androidx.compose.material3.Button(onClick = onDismiss) {
+            Text(stringResource(R.string.back_button))
+        }
+    }
+}
+
+@Composable
 private fun AnalysisStep(text: String, isCompleted: Boolean) {
     Row(
         modifier = Modifier

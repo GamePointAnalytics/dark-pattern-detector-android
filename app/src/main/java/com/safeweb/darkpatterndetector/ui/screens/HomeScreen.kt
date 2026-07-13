@@ -2,7 +2,9 @@ package com.safeweb.darkpatterndetector.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -13,12 +15,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -29,19 +30,22 @@ import com.safeweb.darkpatterndetector.R
 @Composable
 fun HomeScreen(
     onImportFromGallery: () -> Unit,
+    onAnalyzeWebsite: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val electricBlue = MaterialTheme.colorScheme.primary
     val neutralGrey = Color(0xFFCFD8DC)
 
+    // Make the entire column scrollable to prevent cutoff on smaller screens
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(modifier = Modifier.height(48.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         // App icon (Shield now Electric Blue)
         Surface(
@@ -59,14 +63,13 @@ fun HomeScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         // Title
         Text(
             text = stringResource(R.string.home_title),
-            style = MaterialTheme.typography.headlineLarge.copy(
-                fontWeight = FontWeight.Bold,
-                lineHeight = 40.sp
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontWeight = FontWeight.Bold
             ),
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center
@@ -77,12 +80,12 @@ fun HomeScreen(
         // Subtitle
         Text(
             text = stringResource(R.string.home_subtitle),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(48.dp))
+        Spacer(modifier = Modifier.height(32.dp))
 
         // Instructions card
         Card(
@@ -141,7 +144,7 @@ fun HomeScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         // URL Input with neutral grey border
-        var urlInput by remember { mutableStateOf("") }
+        var urlInput by rememberSaveable { mutableStateOf("") }
         OutlinedTextField(
             value = urlInput,
             onValueChange = { urlInput = it },
@@ -168,18 +171,11 @@ fun HomeScreen(
         
         Spacer(modifier = Modifier.height(8.dp))
         
-        val context = LocalContext.current
         Button(
             onClick = {
-                if (urlInput.isNotBlank()) {
-                    val intent = android.content.Intent(context, com.safeweb.darkpatterndetector.ui.activities.WebsiteAnalyzerActivity::class.java).apply {
-                        action = android.content.Intent.ACTION_SEND
-                        type = "text/plain"
-                        putExtra(android.content.Intent.EXTRA_TEXT, urlInput)
-                    }
-                    context.startActivity(intent)
-                }
+                onAnalyzeWebsite(urlInput)
             },
+            enabled = urlInput.isNotBlank(),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
@@ -203,7 +199,7 @@ fun HomeScreen(
             )
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(32.dp))
 
         // Privacy badge
         Surface(
